@@ -1,0 +1,16 @@
+{
+  "name": "teen-baje",
+  "version": "1.0.0",
+  "description": "An on-call mystery game. It is 3 am, something is broken, and it is yours to find.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
