@@ -2,6 +2,7 @@ import { clock } from './clock.js';
 import { TIME_LIMIT, applyFix, look, ordersLost, shareText, startGame, timeNow } from './game.js';
 import { createIncident, incidentOfNight } from './incident.js';
 import { dateKey, loadNights, recordNight, streakOf } from './record.js';
+import { openStorage } from './storage.js';
 import { make } from './ui/dom.js';
 import { renderInspector } from './ui/inspector.js';
 import { renderClock } from './ui/led.js';
@@ -10,6 +11,7 @@ import { renderReport } from './ui/report.js';
 
 const $ = (id) => document.getElementById(id);
 
+const storage = openStorage();
 const today = new Date();
 const tonight = dateKey(today);
 let night = null;
@@ -63,7 +65,7 @@ function tryFix(fixId) {
 }
 
 function afterMove() {
-  if (game.outcome && night.isTonight) recordNight(localStorage, tonight, game.outcome === 'fixed' ? game.elapsed : null);
+  if (game.outcome && night.isTonight) recordNight(storage, tonight, game.outcome === 'fixed' ? game.elapsed : null);
   if (game.outcome) selected = game.incident.root;
   render();
   if (game.outcome) {
@@ -73,7 +75,7 @@ function afterMove() {
 }
 
 function standing() {
-  const nights = loadNights(localStorage);
+  const nights = loadNights(storage);
   const times = Object.values(nights).filter(Number.isFinite);
   if (!times.length) return 'A new incident arrives every night.';
   const streak = streakOf(nights, today);
