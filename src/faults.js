@@ -20,6 +20,7 @@ const ramp = (from, to, amount) => from + (to - from) * amount;
 /**
  * What can go wrong. For each fault:
  *
+ *   title     its name in the casebook, once solved
  *   where     services it can happen to
  *   onset     how long before the page it began, in minutes [least, most]
  *   mode      whether those who depend on it see 'errors' or 'slow' answers
@@ -31,6 +32,7 @@ const ramp = (from, to, amount) => from + (to - from) * amount;
  */
 export const FAULTS = {
   deploy: {
+    title: 'The bad deploy',
     where: ['orders', 'menu', 'users', 'payments', 'riders'],
     onset: [9, 24],
     mode: 'errors',
@@ -47,6 +49,7 @@ export const FAULTS = {
     lesson: 'Release to a small share of traffic first, and let a rising error rate stop the rollout by itself.',
   },
   flag: {
+    title: 'The flag for everyone',
     where: ['orders', 'menu', 'users', 'payments', 'riders'],
     onset: [8, 22],
     mode: 'errors',
@@ -63,6 +66,7 @@ export const FAULTS = {
     lesson: 'Treat a flag like a deploy: raise it in steps and watch each one. Configuration is code that skipped review.',
   },
   leak: {
+    title: 'The memory that only grew',
     where: ['gateway', 'orders', 'menu', 'riders', 'notify'],
     onset: [10, 20],
     mode: 'errors',
@@ -82,6 +86,7 @@ export const FAULTS = {
     lesson: 'Anything kept in memory needs a limit. Alert on the slope of memory, not only on the ceiling.',
   },
   pool: {
+    title: 'The borrowed connections',
     where: ['menu', 'orders', 'users'],
     onset: [8, 18],
     mode: 'slow',
@@ -107,6 +112,7 @@ export const FAULTS = {
     lesson: 'Release what you borrow in a "finally" block, and give every client a smaller limit than the database has.',
   },
   traffic: {
+    title: 'The 3 am rush',
     where: ['gateway'],
     onset: [7, 15],
     mode: 'slow',
@@ -126,6 +132,7 @@ export const FAULTS = {
     lesson: 'Add servers automatically on load, and ask marketing to share their calendar.',
   },
   certificate: {
+    title: 'The certificate that ran out',
     where: ['gateway', 'users', 'payments'],
     onset: [7, 7],
     mode: 'errors',
@@ -142,6 +149,7 @@ export const FAULTS = {
     lesson: 'Renew certificates automatically, and send the warning to a team rather than a person.',
   },
   time: {
+    title: 'The clock from the future',
     where: ['users', 'payments'],
     onset: [10, 24],
     mode: 'errors',
@@ -158,6 +166,7 @@ export const FAULTS = {
     lesson: 'Monitor clock drift like disk space, and allow a few seconds of difference when checking tokens.',
   },
   query: {
+    title: 'The endless report',
     where: ['menu-db', 'orders-db', 'users-db'],
     onset: [9, 20],
     mode: 'slow',
@@ -174,6 +183,7 @@ export const FAULTS = {
     lesson: 'Send reports to a copy of the database, and give every query a time limit.',
   },
   disk: {
+    title: 'The full disk',
     where: ['menu-db', 'orders-db', 'users-db'],
     onset: [7, 14],
     mode: 'errors',
@@ -193,6 +203,7 @@ export const FAULTS = {
     lesson: 'Alert when a disk will be full in a week, and alert when a scheduled job does not run.',
   },
   cold: {
+    title: 'The empty cache',
     where: ['menu-cache'],
     onset: [8, 18],
     mode: 'slow',
@@ -218,6 +229,7 @@ export const FAULTS = {
     lesson: 'Let only one request refill a missing entry while the others wait. Restart caches one part at a time.',
   },
   stuck: {
+    title: 'The message that would not leave',
     where: ['queue'],
     onset: [15, 35],
     mode: 'slow',
@@ -237,6 +249,7 @@ export const FAULTS = {
     lesson: 'After a few attempts, move a failing message to a side queue and carry on with the rest.',
   },
   partner: {
+    title: 'The partner who said all was well',
     where: ['paynow', 'maps'],
     onset: [9, 25],
     mode: 'errors',

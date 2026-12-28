@@ -21,6 +21,8 @@ offline. A night takes about five minutes.
 - Each night ends with a short report: what happened, how you could tell, and
   what would have prevented it. The lessons are real even though the company
   isn't.
+- The casebook collects every kind of trouble you have solved, with its lesson.
+  Extra nights bring the kinds you haven't solved yet.
 
 <details>
 <summary>A tip, if you are stuck</summary>
@@ -38,7 +40,7 @@ healthy ones below it is usually the cause. Usually.
 | `src/incident.js` | Builds a night: picks a fault, spreads it to dependents, adds innocent deploys |
 | `src/metrics.js` | Answers "what was this metric at 02:51?" the same way every time |
 | `src/game.js` | The rules, as functions that take a game and return a new one |
-| `src/ui/` | The clock, map, charts and report |
+| `src/ui/` | The clock, map, charts, report and casebook |
 
 The tests play 600 nights and check that each is fair: the errors in the logs
 always lead from the page to the culprit, the culprit has evidence that nobody

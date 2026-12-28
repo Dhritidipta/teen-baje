@@ -1,4 +1,5 @@
 const KEY = 'teen-baje.nights';
+const SOLVED_KEY = 'teen-baje.solved';
 
 /** Results of the nightly incident by date, such as { "2026-12-29": 14 }. Null means it was escalated. */
 export function loadNights(storage) {
@@ -38,4 +39,24 @@ export function streakOf(nights, today) {
     day.setDate(day.getDate() - 1);
   }
   return streak;
+}
+
+/** The kinds of trouble solved so far, by fault id, on any night. */
+export function loadSolved(storage) {
+  try {
+    const saved = JSON.parse(storage.getItem(SOLVED_KEY));
+    return new Set(Array.isArray(saved) ? saved : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function recordSolved(storage, faultId) {
+  const solved = loadSolved(storage).add(faultId);
+  try {
+    storage.setItem(SOLVED_KEY, JSON.stringify([...solved]));
+  } catch {
+    // As above.
+  }
+  return solved;
 }
