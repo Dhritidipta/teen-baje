@@ -1,6 +1,7 @@
 // Bundles src/ into one self-contained page, dist/index.html, that also opens with a double-click.
+// The files in public/ go beside it, so that the website can be installed as an app.
 import { build } from 'esbuild';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 
 const OUTPUT = 'dist/index.html';
 const FONTS = 'src/fonts';
@@ -40,5 +41,6 @@ const html = template
   .replace('<!-- script -->', () => `<script>${script.replaceAll('</script', '<\\/script')}</script>\n${licences}`);
 
 await mkdir('dist', { recursive: true });
+await cp('public', 'dist', { recursive: true });
 await writeFile(OUTPUT, html);
 console.log(`${OUTPUT}: ${(html.length / 1024).toFixed(0)} KB`);

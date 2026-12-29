@@ -1,4 +1,5 @@
 import { clock } from './clock.js';
+import { SERVICES } from './system.js';
 
 // Everything a player can do to a service. `past` is used in the incident report.
 export const FIXES = {
@@ -11,6 +12,7 @@ export const FIXES = {
   query: { label: 'Stop the longest query', past: 'stopped the longest query on', kinds: ['database'] },
   disk: { label: 'Free up disk space', past: 'freed disk space on', kinds: ['database'] },
   warm: { label: 'Refill the cache slowly', past: 'refilled', kinds: ['cache'] },
+  evict: { label: 'Clear out old entries', past: 'cleared out', kinds: ['cache'] },
   skip: { label: 'Set the stuck message aside', past: 'set aside the stuck message in', kinds: ['queue'] },
   failover: { label: 'Switch to the backup partner', past: 'switched away from', kinds: ['partner'] },
 };
@@ -265,4 +267,121 @@ export const FAULTS = {
     clue: () => 'Every service of ours was healthy apart from its calls to the partner, and their status page admitted it in the end.',
     lesson: 'Put a circuit breaker around every partner, and rehearse the switch to the backup in daylight.',
   },
+  lock: {
+    title: 'The table under repair',
+    where: ['menu-db', 'orders-db', 'users-db'],
+    onset: [7, 16],
+    mode: 'slow',
+    measure: {
+      latency: (base, p) => ramp(base, 6900, p), connections: (base, p) => ramp(base, 200, p),
+      cpu: (base, p) => ramp(base, base * 0.25, p),
+    },
+    logs: ({ detail }) => [
+      ['INFO', `session 4412 began: ALTER TABLE ${detail.table} ADD COLUMN ${detail.field}`],
+      ['WARN', `session 4412 holds a lock on "${detail.table}", 118 queries are waiting for it`],
+      ['WARN', `session 4412 holds a lock on "${detail.table}", 163 queries are waiting for it`],
+    ],
+    change: ({ detail, onset }) => ({ at: onset - 1, who: detail.person, what: `Ran a migration: "add ${detail.field} to ${detail.table}"` }),
+    fixes: ['query', 'restart'],
+    story: ({ root, detail }) => `A migration locked "${detail.table}" on ${root} while it rewrote every row. Nobody else could read the table until it was done, so they queued.`,
+    clue: () => 'The database was slow with its processor almost idle. It was not working hard, it was waiting, and the log said for whom.',
+    lesson: 'Give migrations a lock timeout, add columns without rewriting the table, and rehearse on a copy of real size.',
+  },
+  quota: {
+    title: 'The limit nobody read',
+    where: ['payments', 'riders'],
+    onset: [8, 20],
+    mode: 'errors',
+    measure: { errors: (base, p) => ramp(base, 52, p) },
+    logs: ({ root }) => [
+      ['INFO', `asking ${partnerOf(root)} again for something it answered a second ago`],
+      ['ERROR', `${partnerOf(root)} refused: 429 Too Many Requests, more than 10,000 this hour`],
+      ['ERROR', `${partnerOf(root)} refused: 429 Too Many Requests, more than 10,000 this hour`],
+    ],
+    /** The partner turns us away, which looks like an outage from here. */
+    victim: ({ root }) => ({
+      name: partnerOf(root),
+      measure: { errors: (base, p) => ramp(base, 61, p) },
+      logs: [
+        ['WARN', 'Dabba Dash has used its 10,000 calls for this hour'],
+        ['INFO', 'every other customer is being served normally'],
+      ],
+    }),
+    change: ({ detail, onset }) => ({ at: onset - 21, who: detail.person, what: `Deployed ${detail.version}: "stop caching answers, they were sometimes stale"` }),
+    fixes: ['rollback'],
+    story: ({ root, detail }) => `Version ${detail.version} of ${root} asked ${partnerOf(root)} for everything, every time. The hour's calls were used up in twenty minutes.`,
+    clue: ({ root }) => `${partnerOf(root)} looked broken, but its log said that only we were being refused. A 429 is an answer about the caller.`,
+    lesson: 'Count your calls to every partner against its limit, and alert at 70%, long before they start to refuse.',
+  },
+  secret: {
+    title: 'The changed password',
+    where: ['menu', 'orders', 'users'],
+    onset: [7, 18],
+    mode: 'errors',
+    measure: { errors: (base, p) => ramp(base, 74, Math.min(1, p * 2)) },
+    logs: ({ root }) => [
+      ['INFO', 'running for 41 days, settings and passwords were read at the start'],
+      ['ERROR', `${root}-db refused the login: wrong password for "${root}"`],
+      ['ERROR', `${root}-db refused the login: wrong password for "${root}"`],
+    ],
+    change: ({ onset }) => ({ at: onset - 1, who: 'vault-bot', what: 'Changed the database password, as every 90 days' }),
+    fixes: ['restart'],
+    story: ({ root }) => `A robot changed the password of ${root}-db on schedule. ${root} had read the old one 41 days ago and kept using it.`,
+    clue: ({ root }) => `${root}-db was perfectly healthy and only ${root} was refused, a minute after its password had changed.`,
+    lesson: 'Let the old and new password both work for a while, and have services read secrets again without a restart.',
+  },
+  hoard: {
+    title: 'The cache that never forgot',
+    where: ['menu-cache'],
+    onset: [7, 16],
+    mode: 'errors',
+    measure: {
+      memory: (base, p, { minutesIn }) => Math.max(base, Math.min(100, 100 + Math.min(0, minutesIn) * 0.6)),
+      hits: (base, p) => ramp(base, 38, p),
+    },
+    logs: () => [
+      ['WARN', '0 of 2,400,000 entries have an expiry time'],
+      ['ERROR', 'write refused: memory is full and nothing may be removed'],
+      ['ERROR', 'write refused: memory is full and nothing may be removed'],
+    ],
+    change: ({ detail }) => ({ at: detail.earlier, who: detail.person, what: 'Changed a setting: entries no longer expire' }),
+    fixes: ['evict'],
+    story: ({ detail }) => `Since ${clock(detail.earlier)}, menu-cache had kept every menu for ever, including last week's. When the memory was full, it refused new ones.`,
+    clue: () => 'Memory rose in a straight line to 100% and the hit rate fell at that very minute. A restart would have emptied it and drowned the database instead.',
+    lesson: 'Every cache entry needs an expiry time, and every cache needs a rule for what to drop when it is full.',
+  },
+  workers: {
+    title: 'One worker on the night shift',
+    where: ['notify'],
+    onset: [12, 28],
+    mode: 'slow',
+    measure: { cpu: (base, p) => ramp(base, 99, p) },
+    logs: () => [
+      ['INFO', 'stopping 11 of 12 workers'],
+      ['WARN', 'the only worker is busy, the next text has waited 4 min'],
+      ['WARN', 'the only worker is busy, the next text has waited 9 min'],
+    ],
+    /** Texts pile up in the queue, although nothing is wrong with it. */
+    victim: () => ({
+      name: 'queue',
+      measure: {
+        waiting: (base, p, { minutesIn }) => (minutesIn < 0 ? base : base + minutesIn * 115),
+        processed: (base, p) => ramp(base, 11, p),
+      },
+      logs: [
+        ['WARN', 'messages arrive twelve times faster than notify collects them'],
+        ['INFO', 'no message has failed, they are only waiting their turn'],
+      ],
+    }),
+    change: ({ onset }) => ({ at: onset - 1, who: 'autoscaler', what: 'Workers from 12 to 1, "nothing to do for 10 minutes"' }),
+    fixes: ['scale'],
+    story: () => 'The autoscaler saw ten quiet minutes and sent eleven of the twelve workers home. Then the night shift ordered dinner.',
+    clue: () => 'The queue was long but still moving, slowly, and no message had failed. The one worker left was at 99%.',
+    lesson: 'Scale on how long messages wait, not on how busy workers look, and never go below two.',
+  },
 };
+
+/** The outside company that a service calls. */
+function partnerOf(service) {
+  return SERVICES[service].needs.find((need) => SERVICES[need].kind === 'partner');
+}

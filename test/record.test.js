@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dateKey, loadNights, loadSolved, recordNight, recordSolved, streakOf } from '../src/record.js';
+import {
+  dateKey, loadMoves, loadNights, loadSolved, recentNights, recordNight, recordSolved, saveMoves, streakOf,
+} from '../src/record.js';
 
 function fakeStorage(initial) {
   let value = initial;
@@ -34,4 +36,18 @@ test('the casebook grows, without repeats, and survives damage', () => {
   assert.deepEqual([...loadSolved(storage)], ['disk', 'leak']);
   assert.equal(loadSolved(fakeStorage('{"a": 1}')).size, 0);
   assert.equal(loadSolved(fakeStorage('{oops')).size, 0);
+});
+
+test('moves are kept for one night only', () => {
+  const storage = fakeStorage(null);
+  assert.deepEqual(loadMoves(storage, 'extra', 'tonight'), []);
+  saveMoves(storage, 'extra', 'tonight', [['look', 'menu', 'logs']]);
+  assert.deepEqual(loadMoves(storage, 'extra', 'tonight'), [['look', 'menu', 'logs']]);
+  assert.deepEqual(loadMoves(storage, 'extra', 'tomorrow'), []);
+  assert.deepEqual(loadMoves(fakeStorage('{"night": "tonight", "moves": 3}'), 'extra', 'tonight'), []);
+});
+
+test('recent nights end today and tell lost ones from those not played', () => {
+  const recent = recentNights({ '2026-12-31': null, '2027-01-02': 8 }, new Date(2027, 0, 2), 3);
+  assert.deepEqual(recent.map(({ date, minutes }) => [date.getDate(), minutes]), [[31, null], [1, undefined], [2, 8]]);
 });

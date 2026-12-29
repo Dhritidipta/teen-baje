@@ -4,14 +4,20 @@ import { LOOKS, ordersLost, verdictOf } from '../game.js';
 import { PAGED_AT } from '../incident.js';
 import { make } from './dom.js';
 
-/** The write-up after the night is over: what happened, how you could tell, what to change. */
-export function renderReport(game, { onAgain, onShare, standing }) {
+/**
+ * The write-up after the night is over: what happened, how you could tell, what to change.
+ * `onTonight` is null when tonight's incident has been played already.
+ */
+export function renderReport(game, { onAgain, onShare, onTonight, standing }) {
   const { fault, context, root, onset } = game.incident;
   const verdict = verdictOf(game);
-  const again = make('button', { type: 'button', className: 'primary', text: 'Take another night' });
-  again.addEventListener('click', onAgain);
-  const share = make('button', { type: 'button', text: 'Copy result' });
-  share.addEventListener('click', onShare);
+  const button = (text, onClick) => {
+    const element = make('button', { type: 'button', text });
+    element.addEventListener('click', onClick);
+    return element;
+  };
+  const again = button('Take another night', onAgain);
+  again.className = 'primary';
 
   const right = FIXES[fault.fixes[0]];
   return [
@@ -28,7 +34,8 @@ export function renderReport(game, { onAgain, onShare, standing }) {
     make('ol', { className: 'timeline' },
       ...[[onset, `Trouble began in ${root}`], [PAGED_AT, 'Your pager went off'], ...game.history.map(describe)]
         .map(([at, text]) => make('li', {}, make('time', { text: clock(at) }), make('span', { text })))),
-    make('div', { className: 'looks' }, again, share),
+    make('div', { className: 'looks' }, again, button('Copy result', onShare),
+      ...(onTonight ? [button('Play tonight’s', onTonight)] : [])),
     make('p', { className: 'standing', text: standing }),
   ];
 }

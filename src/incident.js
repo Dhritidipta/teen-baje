@@ -57,6 +57,18 @@ export function incidentOfNight(date) {
   return createIncident(night, pack[night % pack.length]);
 }
 
+const ATTEMPTS = 500;
+
+/** The number of an extra night whose kind of trouble is not in `solved`, or any night once all are. */
+export function seedOfUnsolved(solved, random) {
+  let seed;
+  for (let i = 0; i < ATTEMPTS; i += 1) {
+    seed = Math.floor(random() * 1e9);
+    if (!solved.has(createIncident(seed).faultId)) break;
+  }
+  return seed;
+}
+
 /** Builds a complete, solvable incident. The same seed always gives the same one. */
 export function createIncident(seed, chosenFault) {
   const random = createRandom(seed);

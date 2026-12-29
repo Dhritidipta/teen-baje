@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clock } from '../src/clock.js';
 import { FAULTS, FIXES } from '../src/faults.js';
-import { TIME_LIMIT, applyFix, fixesFor, healthOf, look, ordersLost, shareText, startGame, timeNow, verdictOf } from '../src/game.js';
-import { PAGED_AT, createIncident, incidentOfNight } from '../src/incident.js';
+import {
+  TIME_LIMIT, applyFix, fixesFor, healthOf, look, movesOf, ordersLost, replay, shareText, startGame, timeNow, verdictOf,
+} from '../src/game.js';
+import { PAGED_AT, createIncident, incidentOfNight, seedOfUnsolved } from '../src/incident.js';
+import { createRandom } from '../src/random.js';
 import { METRICS_OF_KIND, isWorrying, measure, series } from '../src/metrics.js';
 import { SERVICES, dependentsOf, pathTowards } from '../src/system.js';
 
@@ -27,12 +30,13 @@ test('a seed always gives the same night', () => {
 });
 
 test('nightly incidents depend on the date alone and do not repeat within a pack', () => {
-  const nights = Array.from({ length: 12 }, (_, i) => incidentOfNight(new Date(2026, 0, 1 + i)));
+  const packSize = Object.keys(FAULTS).length;
+  const nights = Array.from({ length: packSize }, (_, i) => incidentOfNight(new Date(2026, 0, 1 + i)));
   assert.equal(incidentOfNight(new Date(2026, 0, 1, 23, 59)).seed, nights[0].seed);
   const cycles = new Map();
-  for (let i = 0; i < 48; i += 1) {
+  for (let i = 0; i < packSize * 4; i += 1) {
     const { faultId, seed } = incidentOfNight(new Date(2026, 0, 1 + i));
-    const cycle = Math.floor(seed / 12);
+    const cycle = Math.floor(seed / packSize);
     assert.ok(!cycles.get(cycle)?.has(faultId));
     cycles.set(cycle, (cycles.get(cycle) ?? new Set()).add(faultId));
   }
@@ -56,7 +60,7 @@ test('metrics show trouble exactly where there is trouble', () => {
 
 test('everything was fine an hour earlier, apart from slow build-ups', () => {
   for (const incident of incidents) {
-    if (['leak', 'disk'].includes(incident.faultId)) continue;
+    if (['leak', 'disk', 'hoard'].includes(incident.faultId)) continue;
     for (const name of Object.keys(SERVICES)) assert.ok(!looksBad(incident, name, PAGED_AT - 60));
   }
 });
@@ -153,10 +157,31 @@ test('an hour of wrong guesses wakes the manager, with hints on the way', () => 
   assert.equal(timeNow(game), PAGED_AT + 60);
 });
 
-test('the shared line gives nothing away', () => {
+test('the shared result shows the trail, but names no service', () => {
   const incident = incidents[5];
-  const game = applyFix(look(startGame(incident), incident.root, 'logs'), incident.root, incident.fault.fixes[0]);
-  assert.equal(shareText(game, '29 December'), 'Teen Baje, 29 December: fixed in 7 min, 1 look, 0 wrong fixes.');
+  const { root } = incident;
+  let game = applyFix(look(look(startGame(incident), root, 'metrics'), root, 'logs'), 'gateway', 'scale');
+  game = applyFix(game, root, incident.fault.fixes[0]);
+  assert.equal(shareText(game, '29 December', 'https://x'), 'Teen Baje, 29 December: fixed in 13 min\n📈📜❌✅\nhttps://x');
+});
+
+test('moves can be stored and played again, and nonsense among them is skipped', () => {
+  const incident = incidents.find((i) => i.faultId === 'lock');
+  let game = look(startGame(incident), 'gateway', 'metrics');
+  game = applyFix(look(game, incident.root, 'logs'), incident.root, 'disk');
+  const moves = JSON.parse(JSON.stringify(movesOf(game)));
+  assert.deepEqual(replay(incident, moves), game);
+  const damaged = [null, 7, ['look'], ['look', 'gateway', 'constructor'], ['fix', 'gateway', 'disk'], ['look', 'toString', 'logs'], ...moves];
+  assert.deepEqual(replay(incident, damaged), game);
+});
+
+test('an extra night brings a kind of trouble that is not solved yet', () => {
+  const all = Object.keys(FAULTS);
+  for (const missing of all) {
+    const seed = seedOfUnsolved(new Set(all.filter((id) => id !== missing)), createRandom(1).next);
+    assert.equal(createIncident(seed).faultId, missing);
+  }
+  assert.ok(Number.isInteger(seedOfUnsolved(new Set(all), createRandom(1).next)));
 });
 
 test('helpers', () => {

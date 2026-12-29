@@ -1,8 +1,10 @@
 import { clock } from './clock.js';
-import { TIME_LIMIT, applyFix, look, ordersLost, shareText, startGame, timeNow } from './game.js';
-import { FAULTS } from './faults.js';
-import { createIncident, incidentOfNight } from './incident.js';
-import { dateKey, loadNights, loadSolved, recordNight, recordSolved, streakOf } from './record.js';
+import { TIME_LIMIT, applyFix, look, movesOf, ordersLost, replay, shareText, timeNow } from './game.js';
+import { makeInstallable } from './install.js';
+import { createIncident, incidentOfNight, seedOfUnsolved } from './incident.js';
+import {
+  dateKey, loadMoves, loadNights, loadSolved, recordNight, recordSolved, saveMoves, streakOf,
+} from './record.js';
 import { openStorage } from './storage.js';
 import { renderCasebook } from './ui/casebook.js';
 import { make } from './ui/dom.js';
@@ -10,6 +12,10 @@ import { renderInspector } from './ui/inspector.js';
 import { renderClock } from './ui/led.js';
 import { renderMap } from './ui/map.js';
 import { renderReport } from './ui/report.js';
+
+/** Where to send friends, also from a copy of the page saved to disk. */
+const WEBSITE = 'https://dhritidipta.github.io/teen-baje/';
+const NIGHT_IN_LINK = /^#night=(\d{1,9})$/;
 
 const $ = (id) => document.getElementById(id);
 
@@ -28,30 +34,54 @@ const ALERTS = {
 /** The date decides, so everyone who plays tonight gets the same incident. */
 function startTonight() {
   today = new Date();
+  const incident = incidentOfNight(today);
   const label = today.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
-  start(incidentOfNight(today), { isTonight: true, label });
+  // The fault is part of the key, because a new version of the game can deal another one.
+  start(incident, { isTonight: true, label, key: `${dateKey(today)}/${incident.faultId}`, link: WEBSITE });
+}
+
+/** Any night can be had again by its number, which is how friends play the same one. */
+function startNumbered(seed) {
+  const incident = createIncident(seed);
+  start(incident, { isTonight: false, label: `extra night ${seed}`, key: `${seed}/${incident.faultId}`, link: `${WEBSITE}#night=${seed}` });
+}
+
+/** The night in the address, or else tonight. */
+function startFromLink() {
+  const [, seed] = NIGHT_IN_LINK.exec(window.location.hash) ?? [];
+  if (seed) startNumbered(Number(seed));
+  else startTonight();
 }
 
 /** A phone can keep the page open for days, so look at the date again on coming back. */
 function comeBack() {
   const isBusy = game.history.length > 0 && !game.outcome;
-  if (!document.hidden && !isBusy && dateKey(new Date()) !== dateKey(today)) startTonight();
+  if (!document.hidden && !isBusy && dateKey(new Date()) !== dateKey(today)) {
+    if (night.isTonight) startTonight();
+    else goTo('');
+  }
 }
 
-function startExtra() {
-  const seed = Math.floor(Math.random() * 1e9);
-  const solved = loadSolved(storage);
-  const unsolved = Object.keys(FAULTS).filter((id) => !solved.has(id) && id !== game.incident.faultId);
-  start(createIncident(seed, unsolved[seed % unsolved.length]), { isTonight: false, label: `extra night ${seed}` });
-  // The button is at the end of the report, and the new night begins at the top.
+/** Puts a night in the address, which also starts it. */
+function goTo(hash) {
+  window.location.hash = hash;
+  // The buttons are at the end of the report, and the new night begins at the top.
   window.scrollTo(0, 0);
 }
 
+function startExtra() {
+  const solved = loadSolved(storage).add(game.incident.faultId);
+  goTo(`night=${seedOfUnsolved(solved, Math.random)}`);
+}
+
+const slotOf = ({ isTonight }) => (isTonight ? 'tonight' : 'extra');
+
 function start(incident, chosenNight) {
   night = chosenNight;
-  game = startGame(incident);
-  selected = game.incident.alerting;
-  notice = '';
+  game = replay(incident, loadMoves(storage, slotOf(night), night.key));
+  const last = game.history.at(-1);
+  selected = game.outcome ? incident.root : last?.service ?? incident.alerting;
+  notice = last?.result ?? '';
   render();
 }
 
@@ -77,6 +107,7 @@ function tryFix(fixId) {
 }
 
 function afterMove() {
+  saveMoves(storage, slotOf(night), night.key, movesOf(game));
   if (game.outcome && night.isTonight) recordNight(storage, dateKey(today), game.outcome === 'fixed' ? game.elapsed : null);
   if (game.outcome === 'fixed') recordSolved(storage, game.incident.faultId);
   if (game.outcome) selected = game.incident.root;
@@ -97,13 +128,16 @@ function standing() {
 
 async function share(event) {
   const button = event.currentTarget;
+  const text = shareText(game, night.label, night.link);
   try {
-    await navigator.clipboard.writeText(shareText(game, night.label));
+    await navigator.clipboard.writeText(text);
     button.textContent = 'Copied';
   } catch {
-    button.replaceWith(make('p', { text: shareText(game, night.label) }));
+    button.replaceWith(make('p', { className: 'result', text }));
   }
 }
+
+const isTonightOpen = () => !night.isTonight && !(dateKey(new Date()) in loadNights(storage));
 
 function render() {
   const { alerting } = game.incident;
@@ -117,16 +151,20 @@ function render() {
   $('chat').replaceChildren(...game.chat.map(({ who, text }) => make('li', {}, make('b', { text: who }), text)));
 
   if (game.outcome) {
-    $('panel').replaceChildren(...renderReport(game, { onAgain: startExtra, onShare: share, standing: standing() }));
+    $('panel').replaceChildren(...renderReport(game, {
+      onAgain: startExtra, onShare: share, onTonight: isTonightOpen() ? () => goTo('') : null, standing: standing(),
+    }));
   } else {
     $('panel').replaceChildren(
       ...(notice ? [make('p', { className: 'notice', text: notice })] : []),
       ...renderInspector(game, selected, { onLook: lookAt, onFix: tryFix }),
     );
   }
-  $('casebook').replaceChildren(...renderCasebook(loadSolved(storage)));
+  $('casebook').replaceChildren(...renderCasebook(loadSolved(storage), loadNights(storage), today));
   $('status').textContent = `${clock(timeNow(game))}. ${notice}`;
 }
 
 document.addEventListener('visibilitychange', comeBack);
-startTonight();
+window.addEventListener('hashchange', startFromLink);
+startFromLink();
+makeInstallable();

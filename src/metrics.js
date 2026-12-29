@@ -2,9 +2,10 @@ import { createRandom } from './random.js';
 
 // What can be measured for each kind of service: a normal level, how much it
 // wobbles, the unit, and the level from which the chart is worth worrying about.
+// `scale` is the least a chart shows, for values that are mostly noise when all is well.
 export const METRICS = {
   requests: { label: 'Requests', unit: '/min', base: 420, wobble: 0.12 },
-  errors: { label: 'Errors', unit: '%', base: 0.4, wobble: 0.5, limit: 5, most: 100 },
+  errors: { label: 'Errors', unit: '%', base: 0.4, wobble: 0.5, limit: 5, most: 100, scale: 6 },
   latency: { label: 'Response time', unit: ' ms', base: 120, wobble: 0.15, limit: 1000 },
   cpu: { label: 'Processor', unit: '%', base: 31, wobble: 0.14, limit: 90, most: 100 },
   memory: { label: 'Memory', unit: '%', base: 48, wobble: 0.03, limit: 90, most: 100 },
