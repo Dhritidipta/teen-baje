@@ -1,9 +1,9 @@
-// Bundles src/ into one self-contained HTML file that opens with a double-click.
-// `--check` builds in memory and fails if the committed file is out of date.
+// Bundles src/ into one self-contained page, dist/index.html, that also opens with a double-click.
 import { build } from 'esbuild';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 
-const OUTPUT = 'teen-baje.html';
+const OUTPUT = 'dist/index.html';
+const FONTS = 'src/fonts';
 
 async function bundle(entry) {
   const result = await build({
@@ -19,26 +19,26 @@ async function bundle(entry) {
   return result.outputFiles[0].text.trim();
 }
 
-const [template, script, styles] = await Promise.all([
+/** The fonts end up inside the page, and their licence asks to travel with them. */
+async function fontLicences() {
+  const files = (await readdir(FONTS)).filter((name) => name.endsWith('.txt')).sort();
+  const texts = await Promise.all(files.map((name) => readFile(`${FONTS}/${name}`, 'utf8')));
+  return `<!--\nThe fonts in this page are used under these licences.\n\n${texts.join('\n\n').replaceAll('-->', '')}\n-->`;
+}
+
+const [template, script, styles, licences] = await Promise.all([
   readFile('src/index.html', 'utf8'),
   bundle('src/main.js'),
   bundle('src/style.css'),
+  fontLicences(),
 ]);
 
 // Function replacements, because `$&` in minified code is special in a string one.
 const html = template
   .replaceAll('\r\n', '\n')
   .replace('<!-- styles -->', () => `<style>${styles}</style>`)
-  .replace('<!-- script -->', () => `<script>${script.replaceAll('</script', '<\\/script')}</script>`);
+  .replace('<!-- script -->', () => `<script>${script.replaceAll('</script', '<\\/script')}</script>\n${licences}`);
 
-if (process.argv.includes('--check')) {
-  const committed = await readFile(OUTPUT, 'utf8').catch(() => '');
-  if (committed.replaceAll('\r\n', '\n') !== html) {
-    console.error(`${OUTPUT} is out of date. Run "npm run build" and commit the result.`);
-    process.exit(1);
-  }
-  console.log(`${OUTPUT} is up to date.`);
-} else {
-  await writeFile(OUTPUT, html);
-  console.log(`${OUTPUT}: ${(html.length / 1024).toFixed(0)} KB`);
-}
+await mkdir('dist', { recursive: true });
+await writeFile(OUTPUT, html);
+console.log(`${OUTPUT}: ${(html.length / 1024).toFixed(0)} KB`);

@@ -3,7 +3,14 @@
 An on-call mystery game. *Teen baje* is Hindi for three o'clock, which is when
 your pager goes off.
 
+**[Play Teen Baje](https://dhritidipta.github.io/teen-baje/)**
+
 ![A red alarm clock, a map of services and the metrics of a struggling database](docs/night.jpg)
+
+## What it is for
+
+Practice at finding the cause of an outage, without an outage. Each night teaches
+one real kind of failure and the evidence it leaves behind.
 
 Dabba Dash, an invented lunch-delivery company, is losing orders by the minute.
 One of its fourteen services is the cause. Everything that needs it suffers too,
@@ -12,8 +19,10 @@ changes, find the culprit, and choose the right fix before your manager is woken
 
 ## Play
 
-Open `teen-baje.html` in a browser. There is nothing to install and it works
-offline. A night takes about five minutes.
+Open [the website](https://dhritidipta.github.io/teen-baje/). A night takes about five minutes. For a copy
+that works offline, download `teen-baje.html` from the
+[latest release](https://github.com/Dhritidipta/teen-baje/releases/latest) and open it in a browser. Your results stay in
+that browser.
 
 - Looking costs one or two minutes of game time. A wrong fix costs five.
 - Everyone gets the same incident on the same date. You can also take as many
@@ -56,11 +65,14 @@ Needs Node 22 or later.
 ```
 npm install
 npm test
-npm run build    # rebuilds teen-baje.html from src/
+npm run build    # writes dist/index.html
 ```
 
-`teen-baje.html` is committed so the game opens without a build. CI fails if it is
-out of date.
+## Releases
+
+Every push to `main` runs the tests and updates the website. To release, raise the version in
+`package.json` in your change. When that reaches `main`, GitHub makes the release with
+its notes and download. A version that is already out is never replaced.
 
 ## Licence
 
