@@ -6,9 +6,10 @@ import { make } from './dom.js';
 
 /**
  * The write-up after the night is over: what happened, how you could tell, what to change.
- * `onTonight` is null when tonight's incident has been played already.
+ * `onTonight` is null when tonight's incident has been played already. `arranged`
+ * is the night as somebody arranged it, or null.
  */
-export function renderReport(game, { onAgain, onShare, onTonight, standing }) {
+export function renderReport(game, { onAgain, onShare, onTonight, arranged, standing }) {
   const { fault, context, root, onset } = game.incident;
   const verdict = verdictOf(game);
   const button = (text, onClick) => {
@@ -30,6 +31,10 @@ export function renderReport(game, { onAgain, onShare, onTonight, standing }) {
     make('p', { text: fault.clue(context) }),
     make('h3', { text: 'So that it never happens again' }),
     make('p', { text: fault.lesson }),
+    ...(arranged?.closing ? [
+      make('h3', { text: `A note from ${arranged.from}` }),
+      make('p', { className: 'result', text: arranged.closing }),
+    ] : []),
     make('h3', { text: 'Timeline' }),
     make('ol', { className: 'timeline' },
       ...[[onset, `Trouble began in ${root}`], [PAGED_AT, 'Your pager went off'], ...game.history.map(describe)]

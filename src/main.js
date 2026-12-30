@@ -1,11 +1,13 @@
+import { arrangedFromHash, arrangedToHash, cleanArranged } from './arranged.js';
 import { clock } from './clock.js';
 import { TIME_LIMIT, applyFix, look, movesOf, ordersLost, replay, shareText, timeNow } from './game.js';
 import { makeInstallable } from './install.js';
-import { createIncident, incidentOfNight, seedOfUnsolved } from './incident.js';
+import { createArranged, createIncident, incidentOfNight, seedOfUnsolved } from './incident.js';
 import {
   dateKey, loadMoves, loadNights, loadSolved, recordNight, recordSolved, saveMoves, streakOf,
 } from './record.js';
 import { openStorage } from './storage.js';
+import { renderArrange } from './ui/arrange.js';
 import { renderCasebook } from './ui/casebook.js';
 import { make } from './ui/dom.js';
 import { renderInspector } from './ui/inspector.js';
@@ -46,8 +48,19 @@ function startNumbered(seed) {
   start(incident, { isTonight: false, label: `extra night ${seed}`, key: `${seed}/${incident.faultId}`, link: `${WEBSITE}#night=${seed}` });
 }
 
+/** A night that somebody chose for whoever opens the link. */
+function startArranged(arranged) {
+  const hash = arrangedToHash(arranged);
+  start(createArranged(arranged), { isTonight: false, arranged, label: `a night arranged by ${arranged.from}`, key: hash, link: WEBSITE + hash });
+}
+
 /** The night in the address, or else tonight. */
 function startFromLink() {
+  const arranged = arrangedFromHash(window.location.hash);
+  if (arranged) {
+    startArranged(arranged);
+    return;
+  }
   const [, seed] = NIGHT_IN_LINK.exec(window.location.hash) ?? [];
   if (seed) startNumbered(Number(seed));
   else startTonight();
@@ -58,7 +71,7 @@ function comeBack() {
   const isBusy = game.history.length > 0 && !game.outcome;
   if (!document.hidden && !isBusy && dateKey(new Date()) !== dateKey(today)) {
     if (night.isTonight) startTonight();
-    else goTo('');
+    else if (!night.arranged) goTo('');
   }
 }
 
@@ -126,15 +139,21 @@ function standing() {
   return `Your best night: ${Math.min(...times)} minutes. ${streak > 1 ? `${streak} nights fixed in a row. ` : ''}A new incident arrives every night.`;
 }
 
-async function share(event) {
-  const button = event.currentTarget;
-  const text = shareText(game, night.label, night.link);
+/** Copies text and says so on the button, or shows the text where the clipboard is out of reach. */
+async function copyFrom(button, text) {
   try {
     await navigator.clipboard.writeText(text);
     button.textContent = 'Copied';
   } catch {
     button.replaceWith(make('p', { className: 'result', text }));
   }
+}
+
+const share = (event) => copyFrom(event.currentTarget, shareText(game, night.label, night.link));
+
+/** The link to a night as it was filled in. The seed is new each time, so the small things differ. */
+function linkTo(filledIn) {
+  return arrangedToHash(cleanArranged({ ...filledIn, seed: Math.floor(Math.random() * 1e9) }));
 }
 
 const isTonightOpen = () => !night.isTonight && !(dateKey(new Date()) in loadNights(storage));
@@ -152,7 +171,8 @@ function render() {
 
   if (game.outcome) {
     $('panel').replaceChildren(...renderReport(game, {
-      onAgain: startExtra, onShare: share, onTonight: isTonightOpen() ? () => goTo('') : null, standing: standing(),
+      onAgain: startExtra, onShare: share, onTonight: isTonightOpen() ? () => goTo('') : null,
+      arranged: night.arranged, standing: standing(),
     }));
   } else {
     $('panel').replaceChildren(
@@ -164,6 +184,10 @@ function render() {
   $('status').textContent = `${clock(timeNow(game))}. ${notice}`;
 }
 
+$('arrange').replaceChildren(...renderArrange({
+  onCopy: (filledIn, button) => copyFrom(button, WEBSITE + linkTo(filledIn)),
+  onTry: (filledIn) => goTo(linkTo(filledIn).slice(1)),
+}));
 document.addEventListener('visibilitychange', comeBack);
 window.addEventListener('hashchange', startFromLink);
 startFromLink();

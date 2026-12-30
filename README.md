@@ -28,6 +28,10 @@ that browser.
 - Everyone gets the same incident on the same date. You can also take as many
   random extra nights as you like. **Copy result** gives you a link to share, and
   the link of an extra night lets a friend play the same one.
+- **Arrange a night for someone** lets you choose what breaks and where, open the
+  team chat with your own message and close the report with your own note. Send the
+  link to a friend, or use it to prepare whoever goes on call next with something
+  that really happened to your team.
 - Closing the page is fine. The night goes on where you left it.
 - Each night ends with a short report: what happened, how you could tell, and
   what would have prevented it. The lessons are real even though the company
@@ -49,6 +53,7 @@ healthy ones below it is usually the cause. Usually.
 | `src/system.js` | The services and what each one needs |
 | `src/faults.js` | Seventeen things that can go wrong, with their metrics, logs and lessons |
 | `src/incident.js` | Builds a night: picks a fault, spreads it to dependents, adds innocent deploys |
+| `src/arranged.js` | Puts a night somebody arranged in a link, and reads it back |
 | `src/metrics.js` | Answers "what was this metric at 02:51?" the same way every time |
 | `src/game.js` | The rules, as functions that take a game and return a new one |
 | `src/ui/` | The clock, map, charts, report and casebook |
