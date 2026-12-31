@@ -7,9 +7,9 @@ import { SERVICES } from './system.js';
 
 /** What each way of looking costs, in minutes. */
 export const LOOKS = {
-  metrics: { label: 'Metrics', minutes: 1 },
-  changes: { label: 'Changes', minutes: 1 },
-  logs: { label: 'Logs', minutes: 2 },
+  metrics: { label: 'Metrics', minutes: 1, sign: '📈' },
+  changes: { label: 'Changes', minutes: 1, sign: '📝' },
+  logs: { label: 'Logs', minutes: 2, sign: '📜' },
 };
 export const FIX_MINUTES = 5;
 export const TIME_LIMIT = 60;
@@ -102,10 +102,26 @@ export function verdictOf(game) {
   return VERDICTS.find((verdict) => game.elapsed <= verdict.within);
 }
 
-/** A line to share that gives nothing away. */
-export function shareText(game, label) {
-  const looks = game.history.filter((entry) => entry.type === 'look').length;
-  const wrong = game.history.filter((entry) => entry.type === 'fix' && !entry.isRight).length;
+/** The moves of a game, small enough to store. */
+export const movesOf = (game) => game.history
+  .map(({ type, service, kind, fixId }) => [type, service, type === 'look' ? kind : fixId]);
+
+/** Plays moves again from the start. Anything that isn't a possible move is skipped. */
+export function replay(incident, moves) {
+  return moves.reduce((game, move) => {
+    const [type, service, choice] = Array.isArray(move) ? move : [];
+    if (!Object.hasOwn(SERVICES, service)) return game;
+    if (type === 'look' && Object.hasOwn(LOOKS, choice)) return look(game, service, choice);
+    if (type === 'fix' && fixesFor(service).some(({ id }) => id === choice)) return applyFix(game, service, choice);
+    return game;
+  }, startGame(incident));
+}
+
+const signOf = ({ type, kind, isRight }) => (type === 'look' ? LOOKS[kind].sign : isRight ? '✅' : '❌');
+
+/** A result to share. The trail shows how the night went, but not where. */
+export function shareText(game, label, link) {
   const result = game.outcome === 'fixed' ? `fixed in ${game.elapsed} min` : 'had to wake the manager';
-  return `Teen Baje, ${label}: ${result}, ${looks} look${looks === 1 ? '' : 's'}, ${wrong} wrong fix${wrong === 1 ? '' : 'es'}.`;
+  const trail = game.history.map(signOf).join('') + (game.outcome === 'fixed' ? '' : '⏰');
+  return `Teen Baje, ${label}: ${result}\n${trail}\n${link}`;
 }

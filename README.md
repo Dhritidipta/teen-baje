@@ -19,14 +19,20 @@ changes, find the culprit, and choose the right fix before your manager is woken
 
 ## Play
 
-Open [the website](https://dhritidipta.github.io/teen-baje/). A night takes about five minutes. For a copy
-that works offline, download `teen-baje.html` from the
+Open [the website](https://dhritidipta.github.io/teen-baje/). A night takes about five minutes. Your browser can
+install it as an app, which then opens without a connection too. Or download `teen-baje.html` from the
 [latest release](https://github.com/Dhritidipta/teen-baje/releases/latest) and open it in a browser. Your results stay in
 that browser.
 
 - Looking costs one or two minutes of game time. A wrong fix costs five.
 - Everyone gets the same incident on the same date. You can also take as many
-  random extra nights as you like.
+  random extra nights as you like. **Copy result** gives you a link to share, and
+  the link of an extra night lets a friend play the same one.
+- **Arrange a night for someone** lets you choose what breaks and where, open the
+  team chat with your own message and close the report with your own note. Send the
+  link to a friend, or use it to prepare whoever goes on call next with something
+  that really happened to your team.
+- Closing the page is fine. The night goes on where you left it.
 - Each night ends with a short report: what happened, how you could tell, and
   what would have prevented it. The lessons are real even though the company
   isn't.
@@ -45,8 +51,9 @@ healthy ones below it is usually the cause. Usually.
 | Part | Does |
 |---|---|
 | `src/system.js` | The services and what each one needs |
-| `src/faults.js` | Twelve things that can go wrong, with their metrics, logs and lessons |
+| `src/faults.js` | Seventeen things that can go wrong, with their metrics, logs and lessons |
 | `src/incident.js` | Builds a night: picks a fault, spreads it to dependents, adds innocent deploys |
+| `src/arranged.js` | Puts a night somebody arranged in a link, and reads it back |
 | `src/metrics.js` | Answers "what was this metric at 02:51?" the same way every time |
 | `src/game.js` | The rules, as functions that take a game and return a new one |
 | `src/ui/` | The clock, map, charts, report and casebook |

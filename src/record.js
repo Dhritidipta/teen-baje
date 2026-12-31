@@ -1,5 +1,6 @@
 const KEY = 'teen-baje.nights';
 const SOLVED_KEY = 'teen-baje.solved';
+const MOVES_KEY = 'teen-baje.moves';
 
 /** Results of the nightly incident by date, such as { "2026-12-29": 14 }. Null means it was escalated. */
 export function loadNights(storage) {
@@ -59,4 +60,35 @@ export function recordSolved(storage, faultId) {
     // As above.
   }
   return solved;
+}
+
+/**
+ * The moves made so far, so that a page the phone has closed can pick up where
+ * it was. Each slot, tonight's and the extra night's, remembers one night.
+ */
+export function saveMoves(storage, slot, night, moves) {
+  try {
+    storage.setItem(`${MOVES_KEY}.${slot}`, JSON.stringify({ night, moves }));
+  } catch {
+    // As above.
+  }
+}
+
+/** The moves saved for `night`, or none if the last ones in the slot were for another night. */
+export function loadMoves(storage, slot, night) {
+  try {
+    const saved = JSON.parse(storage.getItem(`${MOVES_KEY}.${slot}`));
+    return saved?.night === night && Array.isArray(saved.moves) ? saved.moves : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The last `count` nights up to `today`, oldest first, as { date, minutes }. Undefined means not played. */
+export function recentNights(nights, today, count = 14) {
+  return Array.from({ length: count }, (_, i) => {
+    const date = new Date(today);
+    date.setDate(date.getDate() - (count - 1 - i));
+    return { date, minutes: nights[dateKey(date)] };
+  });
 }

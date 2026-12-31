@@ -13,10 +13,10 @@ function amount(metric, value) {
 
 /** One metric over the last hour, with its value now and a readout under the pointer. */
 export function renderChart(metric, points) {
-  const { label, limit, floor, base, most } = METRICS[metric];
+  const { label, limit, floor, base, most, scale = 0 } = METRICS[metric];
   const highest = Math.max(...points.map((point) => point.value));
   // Percentages use the full scale only when they are near it, so small wobbles stay small.
-  const top = Math.max(highest * 1.15, base * 2, highest > (most ?? Infinity) / 2 ? most : 0);
+  const top = Math.max(highest * 1.15, base * 2, scale, highest > (most ?? Infinity) / 2 ? most : 0);
   const ceiling = most ? Math.min(top, most) : top;
   const x = (i) => (i / (points.length - 1)) * WIDTH;
   const y = (value) => HEIGHT - (value / ceiling) * (HEIGHT - 4) - 1;

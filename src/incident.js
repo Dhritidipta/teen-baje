@@ -57,8 +57,23 @@ export function incidentOfNight(date) {
   return createIncident(night, pack[night % pack.length]);
 }
 
-/** Builds a complete, solvable incident. The same seed always gives the same one. */
-export function createIncident(seed, chosenFault) {
+const ATTEMPTS = 500;
+
+/** The number of an extra night whose kind of trouble is not in `solved`, or any night once all are. */
+export function seedOfUnsolved(solved, random) {
+  let seed;
+  for (let i = 0; i < ATTEMPTS; i += 1) {
+    seed = Math.floor(random() * 1e9);
+    if (!solved.has(createIncident(seed).faultId)) break;
+  }
+  return seed;
+}
+
+/**
+ * Builds a complete, solvable incident. The same seed always gives the same one.
+ * The fault, and the service it happens to, can also be chosen.
+ */
+export function createIncident(seed, chosenFault, chosenRoot) {
   const random = createRandom(seed);
   const pick = (items) => items[Math.floor(random.next() * items.length)];
   const whole = (least, most) => Math.floor(random.between(least, most + 1));
@@ -66,7 +81,8 @@ export function createIncident(seed, chosenFault) {
   const randomFault = pick(Object.keys(FAULTS));
   const faultId = chosenFault ?? randomFault;
   const fault = FAULTS[faultId];
-  const root = pick(fault.where);
+  const randomRoot = pick(fault.where);
+  const root = chosenRoot ?? randomRoot;
   const onset = PAGED_AT - whole(...fault.onset);
   const detail = {
     version: `4.${whole(2, 40)}.${whole(0, 9)}`,
@@ -168,6 +184,12 @@ function addDecoys(incident, random) {
     changes[name].push(change);
     return { name, ...change };
   });
+}
+
+/** An incident that somebody chose for somebody else, with their own words in it. */
+export function createArranged({ seed, faultId, root, from, opening }) {
+  const incident = createIncident(seed, faultId, root);
+  return opening ? { ...incident, chat: [{ who: from, text: opening }, ...incident.chat] } : incident;
 }
 
 function openingChat({ alerting, decoys }, random) {
